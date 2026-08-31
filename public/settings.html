@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>账号设置 · Word Game</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/2fa.css" />
+</head>
+<body style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:40px 16px 60px;gap:24px">
+  <div class="lobby-card" style="width:min(520px,100%)">
+    <h1 class="lobby-h1">⚙️ 账号设置</h1>
+    <div class="space"></div>
+    <div id="twoFactorSection"></div>
+    <div class="space"></div>
+    <div id="emailSection"></div>
+    <div class="space"></div>
+    <a href="/" style="display:block;text-align:center;color:var(--muted);font-size:14px">← 返回首页</a>
+  </div>
+  <div id="message" style="width:min(520px,100%);text-align:center"></div>
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) location.href = '/login';
+    const msg = document.getElementById('message');
+
+    async function api(url, o={}) {
+      const res = await fetch(url, {
+        ...o,
+        headers: { ...(o.headers||{}), 'Authorization': 'Bearer '+token, 'Content-Type': o.body ? 'application/json' : undefined }
+      });
+      const data = await res.json().catch(() => ({ error: '服务器异常' }));
+      if (res.status === 401) { localStorage.removeItem('token'); location.href = '/login'; }
+      if (!res.ok) throw new Error(data.error || '请求失败');
+      return data;
+    }
+
+    function showMessage(text, ok) { msg.textContent = text; msg.className = ok ? 'message-ok' : 'message-bad'; }
+
+    async function renderEmail() {
+      try {
+        const status = await api('/api/email/status');
+        const section = document.getElementById('emailSection');
+        if (status.email_verified) {
+          section.innerHTML = `
+            <div class="2fa-status enabled">
+              <div class="status-icon">📧</div>
+              <div class="status-text" style="flex:1">
+                <h3>邮箱验证已开启</h3>
+                <p>${status.email} · 邮箱登录验证${status.require_email_code ? '已开启' : '已关闭'}</p>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <button id="toggleEmailBtn" class="secondary">${status.require_email_code ? '关闭登录验证' : '开启登录验证'}</button>
+              <button id="unbindEmailBtn" class="danger">解绑邮箱</button>
+            </div>
+          `;
+          document.getElementById('toggleEmailBtn').addEventListener('click', async () => {
+            const data = await api('/api/email/toggle', { method:'POST' });
+            showMessage(data.require_email_code ? '邮箱登录验证已开启' : '邮箱登录验证已关闭', true);
+            setTimeout(() => location.reload(), 800);
+          });
+          document.getElementById('unbindEmailBtn').addEventListener('click', async () => {
+            if (!confirm('确定解绑邮箱？解绑后将无法使用邮箱验证码登录。')) return;
+            await api('/api/email/unbind', { method:'POST' });
+            showMessage('邮箱已解绑', true);
+            setTimeout(() => location.reload(), 800);
+          });
+        } else {
+          section.innerHTML = `
+            <div class="2fa-status disabled">
+              <div class="status-icon">📭</div>
+              <div class="status-text" style="flex:1">
+                <h3>邮箱验证未开启</h3>
+                <p>绑定邮箱后，登录时可使用邮箱验证码作为验证方式</p>
+              </div>
+            </div>
+            <input id="emailInput" type="email" placeholder="输入邮箱地址" autocomplete="email" />
+            <div class="space"></div>
+            <button id="sendEmailBtn" class="secondary" style="width:100%">发送验证码</button>
+            <div id="emailVerifyFlow" style="display:none;margin-top:12px">
+              <p class="muted" style="font-size:13px;margin-bottom:8px">输入邮箱收到的6位验证码：</p>
+              <div class="2fa-totp-input">
+                <input id="emailCodeInput" placeholder="000000" maxlength="6" autocomplete="one-time-code" />
+                <button id="verifyEmailBtn">验证绑定</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('sendEmailBtn').addEventListener('click', async () => {
+            const email = document.getElementById('emailInput').value.trim();
+            if (!email) return showMessage('请输入邮箱地址', false);
+            const btn = document.getElementById('sendEmailBtn');
+            btn.disabled = true;
+            btn.textContent = '发送中...';
+            try {
+              const data = await api('/api/email/send-code', { method:'POST', body: JSON.stringify({ email }) });
+              showMessage(data.message || '验证码已发送', true);
+              document.getElementById('emailVerifyFlow').style.display = 'block';
+              btn.textContent = '已发送，60秒后可重发';
+              let left = 60;
+              const timer = setInterval(() => {
+                left -= 1;
+                if (left <= 0) {
+                  clearInterval(timer);
+                  btn.disabled = false;
+                  btn.textContent = '重新发送验证码';
+                } else {
+                  btn.textContent = `已发送，${left}秒后可重发`;
+                }
+              }, 1000);
+            } catch(e) {
+              showMessage(e.message, false);
+              btn.disabled = false;
+              btn.textContent = '发送验证码';
+            }
+          });
+          document.getElementById('verifyEmailBtn').addEventListener('click', async () => {
+            const code = document.getElementById('emailCodeInput').value.trim();
+            if (!code) return showMessage('请输入验证码', false);
+            try {
+              await api('/api/email/verify', { method:'POST', body: JSON.stringify({ code }) });
+              showMessage('邮箱验证已开启', true);
+              setTimeout(() => location.reload(), 800);
+            } catch(e) { showMessage(e.message, false); }
+          });
+        }
+      } catch(e) {
+        showMessage(e.message, false);
+      }
+    }
+
+    async function render() {
+      try {
+        const status = await api('/api/totp/status');
+        const section = document.getElementById('twoFactorSection');
+        if (status.enabled) {
+          section.innerHTML = `
+            <div class="2fa-status enabled">
+              <div class="status-icon">🛡️</div>
+              <div class="status-text" style="flex:1">
+                <h3>两步验证已开启</h3>
+                <p>登录时需要输入验证器中的6位验证码</p>
+              </div>
+            </div>
+            <button id="disableBtn" class="danger" style="width:100%;display:none">关闭两步验证</button>
+            <div id="disableSection" style="display:none;margin-top:12px">
+              <p class="muted" style="font-size:13px;margin-bottom:8px">输入当前验证码以关闭两步验证：</p>
+              <div class="2fa-totp-input">
+                <input id="disableToken" placeholder="000000" maxlength="6" autocomplete="one-time-code" />
+                <button id="confirmDisable" class="danger">确认关闭</button>
+              </div>
+              <button id="cancelDisable" class="secondary small" style="margin-top:8px;width:100%">取消</button>
+            </div>
+          `;
+          document.getElementById('disableBtn').addEventListener('click', () => {
+            document.getElementById('disableBtn').style.display = 'none';
+            document.getElementById('disableSection').style.display = 'block';
+          });
+          setTimeout(() => { document.getElementById('disableBtn').style.display = 'block'; }, 100);
+          document.getElementById('confirmDisable').addEventListener('click', async () => {
+            const t = document.getElementById('disableToken').value.trim();
+            if (!t) return showMessage('请输入验证码', false);
+            try {
+              await api('/api/totp/disable', { method:'POST', body: JSON.stringify({ token: t }) });
+              showMessage('两步验证已关闭', true);
+              setTimeout(() => location.reload(), 800);
+            } catch(e) { showMessage(e.message, false); }
+          });
+          document.getElementById('cancelDisable').addEventListener('click', () => { location.reload(); });
+        } else {
+          section.innerHTML = `
+            <div class="2fa-status disabled">
+              <div class="status-icon">🔓</div>
+              <div class="status-text" style="flex:1">
+                <h3>两步验证未开启</h3>
+                <p>开启后，登录时需要输入 Google Authenticator / Authy 中的6位验证码</p>
+              </div>
+            </div>
+            <button id="setupBtn" class="secondary" style="width:100%">开启两步验证</button>
+            <div id="setupFlow" style="display:none"></div>
+          `;
+          let setupSecret = '';
+
+          document.getElementById('setupBtn').addEventListener('click', async () => {
+            document.getElementById('setupBtn').disabled = true;
+            document.getElementById('setupBtn').textContent = '生成中...';
+            try {
+              const result = await api('/api/totp/setup', { method:'POST' });
+              setupSecret = result.secret;
+              const flow = document.getElementById('setupFlow');
+              flow.style.display = 'block';
+              flow.innerHTML = `
+                <div style="margin-top:16px">
+                  <h3>步骤 1/2：扫描二维码</h3>
+                  <p class="muted" style="font-size:13px">打开 Google Authenticator / Authy / Microsoft Authenticator，扫描下方二维码。</p>
+                  <div class="2fa-qr"><img src="${result.qr}" alt="TOTP QR" style="max-width:200px;width:100%" /></div>
+                  <p class="muted" style="font-size:13px;margin-bottom:4px">或手动输入密钥：</p>
+                  <div class="2fa-secret">${result.secret}</div>
+                  <div class="space"></div>
+                  <h3>步骤 2/2：验证</h3>
+                  <p class="muted" style="font-size:13px;margin-bottom:8px">输入验证器显示的6位数字：</p>
+                  <div class="2fa-totp-input">
+                    <input id="verifyToken" placeholder="000000" maxlength="6" autocomplete="one-time-code" />
+                    <button id="verifyBtn">验证并开启</button>
+                  </div>
+                  <button id="cancelSetup" class="secondary small" style="margin-top:8px;width:100%">取消设置</button>
+                </div>
+              `;
+              document.getElementById('verifyBtn').addEventListener('click', async () => {
+                const t = document.getElementById('verifyToken').value.trim();
+                if (!t) return showMessage('请输入验证码', false);
+                try {
+                  const vr = await api('/api/totp/verify', { method:'POST', body: JSON.stringify({ token: t }) });
+                  flow.innerHTML = `
+                    <div class="2fa-recovery">
+                      <h4>✅ 两步验证已开启！</h4>
+                      <p style="font-size:13px;margin:4px 0 12px;color:var(--muted)">
+                        请妥善保存以下 <strong>恢复码</strong>。如果手机丢失，可用恢复码登录。
+                        <br><strong style="color:var(--danger)">每个恢复码只能用一次！</strong>
+                      </p>
+                      <div class="codes">${vr.recovery_codes.map(c => `<div class="code">${c}</div>`).join('')}</div>
+                    </div>
+                    <button id="doneBtn" class="secondary" style="width:100%;margin-top:8px">我知道了，返回设置</button>
+                  `;
+                  document.getElementById('doneBtn').addEventListener('click', () => location.reload());
+                } catch(e) { showMessage(e.message, false); }
+              });
+              document.getElementById('cancelSetup').addEventListener('click', async () => {
+                await api('/api/totp/cancel', { method:'POST' });
+                location.reload();
+              });
+            } catch(e) { showMessage(e.message, false); }
+            document.getElementById('setupBtn').disabled = false;
+            document.getElementById('setupBtn').textContent = '开启两步验证';
+          });
+        }
+      } catch(e) {
+        showMessage(e.message, false);
+      }
+    }
+    render();
+    renderEmail();
+  </script>
+</body>
+</html>

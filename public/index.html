@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Word Game</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="lobby">
+  <div class="lobby-card">
+    <h1 class="lobby-h1">🎮 Word Game</h1>
+    <p id="lobbyGreeting" class="muted"></p>
+    <div class="space"></div>
+    <div id="announceBox" class="announce-box" style="display:none"></div>
+    <div class="goal-bar" id="lobbyGoal"></div>
+    <div class="task-grid" id="lobbyTasks"></div>
+    <div class="stat-row" id="lobbyStats"></div>
+  </div>
+
+  <div class="lobby-card">
+    <div class="nav-grid">
+      <a class="nav-btn" href="/game">
+        <span class="icon">🎯</span>
+        <span class="label">开始学习</span>
+        <span class="desc">4 种游戏模式背单词</span>
+      </a>
+      <a class="nav-btn" href="/wrong-words">
+        <span class="icon">📕</span>
+        <span class="label">错题本</span>
+        <span class="desc">复习做错的单词</span>
+      </a>
+    </div>
+    <div class="space"></div>
+    <div style="display:flex;gap:8px;justify-content:center">
+      <button class="secondary small" onclick="location.href='/settings'">⚙️ 账号设置</button>
+      <button class="secondary small" onclick="location.href='/feedback'">💬 反馈</button>
+      <button class="secondary small" onclick="localStorage.removeItem('token');location.href='/login'">退出登录</button>
+    </div>
+  </div>
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) location.href = '/login';
+    async function api(url, o={}){
+      const r = await fetch(url,{...o,headers:{...o.headers||{},'Authorization':'Bearer '+token}});
+      return r.json();
+    }
+
+    /* ── Simple count-up animation ── */
+    function animateCountUp(el, target) {
+      if (!el || target == null) return;
+      const start = 0;
+      const dur = 800;
+      const t0 = performance.now();
+      function tick(ts) {
+        const p = Math.min(1, (ts - t0) / dur);
+        // easeOutCubic
+        const val = Math.round(target * (1 - Math.pow(1 - p, 3)));
+        el.textContent = val;
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    (async ()=>{
+      try{
+        const [u,t,s,b]=await Promise.all([
+          api('/api/user'),api('/api/daily-task'),api('/api/stats'),api('/api/words/to-learn')
+        ]);
+        const vip=u.vip_level>0?'🌟 会员':'免费';
+        document.getElementById('lobbyGreeting').textContent=`你好，${u.username} · ${vip}`;
+        // Daily goal bar
+        const goalPresets={'light':'🌱 轻松','normal':'📖 正常','serious':'🎯 认真','hard':'💪 刻苦','insane':'🔥 疯狂','custom':'✏️ 自定义'};
+        const goalLabel = `${goalPresets[u.daily_goal_preset] || '📖 正常'} · 每日目标 ${u.daily_goal||10} 词`;
+        const learned = u.learned_count || 0;
+        const totalW = u.total_words || 100;
+        const pct = totalW > 0 ? Math.min(100, Math.round(learned / totalW * 100)) : 0;
+        const daysLeft = u.estimated_days != null ? u.estimated_days : Math.ceil((totalW - learned) / (u.daily_goal||10));
+        document.getElementById('lobbyGoal').innerHTML = `
+          <span class="goal-emoji">📊</span>
+          <span class="goal-text">${goalLabel}</span>
+          <span class="goal-text"><strong id="countLearned">0</strong>/<strong>${totalW}</strong> 词</span>
+          <div class="goal-progress"><div class="goal-progress-fill" id="goalFill" style="width:0%"></div></div>
+          <span class="goal-text">≈ <strong>${daysLeft}</strong> 天学完</span>`;
+
+        // Animate progress bar (delay slightly so it renders at 0 first)
+        setTimeout(() => {
+          const fill = document.getElementById('goalFill');
+          if (fill) fill.style.width = pct + '%';
+          animateCountUp(document.getElementById('countLearned'), learned);
+        }, 200);
+
+        const stgs=[1,2,3,4].map(st=>{
+          const done=t['stage'+st+'_done'];
+          return `<div class="task-item"><div class="num">${done?'✅':'⬜'}</div><div class="lbl">关卡 ${st}</div></div>`;
+        }).join('');
+        const totalDone=[1,2,3,4].filter(st=>t['stage'+st+'_done']).length;
+        document.getElementById('lobbyTasks').innerHTML=`<div class="task-item"><div class="num">${totalDone}/4</div><div class="lbl">今日进度</div></div>${stgs}`;
+        document.getElementById('lobbyStats').innerHTML=
+          `<span id="statLearned">📚 已学 0 词</span><span id="statCorrect">✅ 答对 0</span><span id="statWrong">❌ 答错 0</span><span>📝 待复习 ${b.reviewWords?.length||0}</span>`;
+
+        // Animate stat numbers
+        const total = s.totals?.total||0, corr = s.totals?.corrects||0, wrg = s.totals?.wrongs||0;
+        setTimeout(() => {
+          const elL = document.getElementById('statLearned');
+          const elC = document.getElementById('statCorrect');
+          const elW = document.getElementById('statWrong');
+          if (elL) elL.innerHTML = `📚 已学 <span class="count-up-num" data-t="${total}">0</span> 词`;
+          if (elC) elC.innerHTML = `✅ 答对 <span class="count-up-num" data-t="${corr}">0</span>`;
+          if (elW) elW.innerHTML = `❌ 答错 <span class="count-up-num" data-t="${wrg}">0</span>`;
+          document.querySelectorAll('.count-up-num').forEach(el => {
+            animateCountUp(el, Number(el.dataset.t));
+          });
+        }, 400);
+      }catch(e){location.href='/login';}
+    })();
+
+    // Load announcements
+    (async () => {
+      try {
+        const anns = await api('/api/announcements');
+        if (anns.length > 0) {
+          const box = document.getElementById('announceBox');
+          const latest = anns[0];
+          box.style.display = 'block';
+          box.innerHTML = '<div style="display:flex;justify-content:space-between"><span><span style="font-size:18px">📢</span> <strong>'+latest.title+'</strong></span><span style="cursor:pointer;font-size:14px" onclick="this.parentElement.parentElement.style.display=\'none\'">✕</span></div><div style="font-size:13px;color:var(--muted);margin-top:4px">'+latest.content+'</div>';
+        }
+      } catch(e) {}
+    })();
+  </script>
+</body>
+</html>

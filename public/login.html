@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0a0f1c" />
+  <title>Word Game 登录</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/2fa.css" />
+</head>
+<body class="auth-page">
+
+  <main class="login-stage" data-mascot-state="idle" hidden>
+    <section class="mascot-panel" aria-label="Word Game 吉祥物">
+      <div class="mascot-orbit mascot-orbit-one"></div>
+      <div class="mascot-orbit mascot-orbit-two"></div>
+      <div class="mascot-shadow"></div>
+
+      <div class="mascot" aria-hidden="true">
+        <div class="mascot-ear mascot-ear-left"></div>
+        <div class="mascot-ear mascot-ear-right"></div>
+        <div class="mascot-face">
+          <div class="mascot-blush mascot-blush-left"></div>
+          <div class="mascot-blush mascot-blush-right"></div>
+          <div class="mascot-eye mascot-eye-left"><span></span></div>
+          <div class="mascot-eye mascot-eye-right"><span></span></div>
+          <div class="mascot-mouth"></div>
+        </div>
+        <div class="mascot-paw mascot-paw-left"></div>
+        <div class="mascot-paw mascot-paw-right"></div>
+        <div class="mascot-arm mascot-arm-left"></div>
+        <div class="mascot-arm mascot-arm-right"></div>
+    </div>
+
+    <div class="mascot-copy">
+        <h2>单词小兽陪你登录</h2>
+      </div>
+    </section>
+
+    <section class="auth-card" aria-label="登录注册面板">
+      <h1>🎮 Word Game</h1>
+      <p class="sub">用游戏背单词。免费 100 词，会员 19.9/月。</p>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="login">登录</button>
+        <button class="tab" data-tab="register">注册</button>
+      </div>
+
+      <form id="loginForm" class="panel active">
+        <label class="field-label" for="loginUsername">账号</label>
+        <input id="loginUsername" placeholder="请输入用户名" autocomplete="username" required />
+        <label class="field-label" for="loginPassword">密码</label>
+        <input id="loginPassword" type="password" placeholder="请输入密码" autocomplete="current-password" required /><div style="text-align:right;margin:6px 0 12px"><a href="/forgot-password">忘记密码？</a></div>
+        <button type="submit">登录</button>
+      </form>
+
+      <form id="registerForm" class="panel">
+        <input id="registerEmail" type="email" placeholder="邮箱" autocomplete="email" required /><div style="display:flex;gap:8px;align-items:center"><input id="registerCode" placeholder="邮箱验证码" inputmode="numeric" required /><button type="button" id="registerSendCode" class="secondary small">发验证码</button></div><input id="registerUsername" placeholder="用户名" autocomplete="username" required />
+        <input id="registerPassword" type="password" placeholder="密码" autocomplete="new-password" required /><input id="registerConfirm" type="password" placeholder="确认密码" autocomplete="new-password" required />
+        <div class="goal-section">
+          <p class="goal-label">选择每日努力程度 💪</p>
+          <div class="goal-grid" id="goalGrid">
+            <button type="button" class="goal-btn active" data-key="normal"><span class="goal-emoji">📖</span><span class="goal-name">正常</span><span class="goal-num">10词/天</span></button>
+            <button type="button" class="goal-btn" data-key="light"><span class="goal-emoji">🌱</span><span class="goal-name">轻松</span><span class="goal-num">5词/天</span></button>
+            <button type="button" class="goal-btn" data-key="serious"><span class="goal-emoji">🎯</span><span class="goal-name">认真</span><span class="goal-num">20词/天</span></button>
+            <button type="button" class="goal-btn" data-key="hard"><span class="goal-emoji">💪</span><span class="goal-name">刻苦</span><span class="goal-num">30词/天</span></button>
+            <button type="button" class="goal-btn" data-key="insane"><span class="goal-emoji">🔥</span><span class="goal-name">疯狂</span><span class="goal-num">50词/天</span></button>
+            <button type="button" class="goal-btn" data-key="custom"><span class="goal-emoji">✏️</span><span class="goal-name">自定义</span><span class="goal-num">自定</span></button>
+          </div>
+          <div id="customGoalWrap" class="custom-goal" style="display:none">
+            <span class="muted">每天学</span>
+            <input id="customGoalInput" type="number" min="1" max="500" value="10" style="width:80px;text-align:center" />
+            <span class="muted">个单词</span>
+          </div>
+          <p class="goal-estimate muted" id="goalEstimate">预计约 10 天学完免费词库（100词）</p>
+        </div>
+        <div class="checkbox-field">
+          <label>
+            <input type="checkbox" id="registerTerms" required />
+            我已阅读并同意 <a href="/terms.html" target="_blank">《用户协议》和《隐私政策》</a>
+          </label>
+        </div>
+        <div class="checkbox-field">
+          <label>
+            <input type="checkbox" id="registerMarketing" />
+            我同意接收学习提醒、功能更新和营销短信，可随时退订
+          </label>
+        </div>
+        <button type="submit">注册</button>
+      </form>
+
+      <div class="notice">
+        <p>试玩规则：</p>
+        <ul>
+          <li>免费用户：100 个词</li>
+          <li>付费用户：完整词库 + 错题复习</li>
+        </ul>
+      </div>
+
+      <div id="message"></div>
+    </section>
+  </main>
+  <section class="auth-card auth-card-basic" aria-label="登录注册面板">
+    <h1>🎮 Word Game</h1>
+    <p class="sub">用游戏背单词。免费 100 词，会员 19.9/月。</p>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="login">登录</button>
+      <button class="tab" data-tab="register">注册</button>
+    </div>
+
+    <form id="loginForm" class="panel active">
+      <input id="loginUsername" placeholder="用户名" autocomplete="username" required />
+      <input id="loginPassword" type="password" placeholder="密码" autocomplete="current-password" required /><div style="text-align:right;margin:6px 0 12px"><a href="/forgot-password">忘记密码？</a></div>
+      <button type="submit">登录</button>
+    </form>
+
+    <form id="registerForm" class="panel">
+      <input id="registerEmail" type="email" placeholder="邮箱" autocomplete="email" required /><div style="display:flex;gap:8px;align-items:center"><input id="registerCode" placeholder="邮箱验证码" inputmode="numeric" required /><button type="button" id="registerSendCode" class="secondary small">发验证码</button></div><input id="registerUsername" placeholder="用户名" autocomplete="username" required />
+      <input id="registerPassword" type="password" placeholder="密码" autocomplete="new-password" required /><input id="registerConfirm" type="password" placeholder="确认密码" autocomplete="new-password" required />
+      <div class="goal-section">
+        <p class="goal-label">选择每日努力程度 💪</p>
+        <div class="goal-grid" id="goalGrid">
+          <button type="button" class="goal-btn active" data-key="normal"><span class="goal-emoji">📖</span><span class="goal-name">正常</span><span class="goal-num">10词/天</span></button>
+          <button type="button" class="goal-btn" data-key="light"><span class="goal-emoji">🌱</span><span class="goal-name">轻松</span><span class="goal-num">5词/天</span></button>
+          <button type="button" class="goal-btn" data-key="serious"><span class="goal-emoji">🎯</span><span class="goal-name">认真</span><span class="goal-num">20词/天</span></button>
+          <button type="button" class="goal-btn" data-key="hard"><span class="goal-emoji">💪</span><span class="goal-name">刻苦</span><span class="goal-num">30词/天</span></button>
+          <button type="button" class="goal-btn" data-key="insane"><span class="goal-emoji">🔥</span><span class="goal-name">疯狂</span><span class="goal-num">50词/天</span></button>
+          <button type="button" class="goal-btn" data-key="custom"><span class="goal-emoji">✏️</span><span class="goal-name">自定义</span><span class="goal-num">自定</span></button>
+        </div>
+        <div id="customGoalWrap" class="custom-goal" style="display:none">
+          <span class="muted">每天学</span>
+          <input id="customGoalInput" type="number" min="1" max="500" value="10" style="width:80px;text-align:center" />
+          <span class="muted">个单词</span>
+        </div>
+        <p class="goal-estimate muted" id="goalEstimate">预计约 10 天学完免费词库（100词）</p>
+      </div>
+      <div class="checkbox-field">
+        <label>
+          <input type="checkbox" id="registerTerms" required />
+          我已阅读并同意 <a href="/terms.html" target="_blank">《用户协议》和《隐私政策》</a>
+        </label>
+      </div>
+      <div class="checkbox-field">
+        <label>
+          <input type="checkbox" id="registerMarketing" />
+          我同意接收学习提醒、功能更新和营销短信，可随时退订
+        </label>
+      </div>
+      <button type="submit">注册</button>
+    </form>
+
+    <div class="notice">
+      <p>试玩规则：</p>
+      <ul>
+        <li>免费用户：100 个词</li>
+        <li>付费用户：完整词库 + 错题复习</li>
+      </ul>
+    </div>
+
+    <div id="message"></div>
+  </section>
+  <script>
+    // The focused form is the only login surface on every screen size.
+    document.querySelector('.login-stage')?.remove();
+  </script>
+  <script src="/js/auth.js?v=20260822-4"></script>
+</body>
+</html>

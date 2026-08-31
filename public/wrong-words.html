@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>错题本 - Word Game</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .wrong-layout{max-width:800px;margin:0 auto;padding:20px}
+    .topbar-w{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);background:rgba(17,24,39,.92);margin-bottom:24px}
+    .view-toggle{display:flex;gap:8px;margin-bottom:16px}
+    .vw-btn{padding:8px 16px;border-radius:10px;background:#1f2937;border:0;color:var(--text);cursor:pointer}
+    .vw-btn.active{background:var(--accent2)}
+    .word-list{display:flex;flex-direction:column;gap:8px}
+    .word-row{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:rgba(17,24,39,.95);border:1px solid var(--line);border-radius:12px}
+    .word-row .word{font-size:20px;font-weight:600}
+    .word-row .meta{color:var(--muted);font-size:13px}
+    .flash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+    .flash-card{height:160px;perspective:800px;cursor:pointer}
+    .flash-inner{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}
+    .flash-card.flipped .flash-inner{transform:rotateY(180deg)}
+    .flash-front,.flash-back{position:absolute;width:100%;height:100%;backface-visibility:hidden;display:grid;place-items:center;border-radius:14px;border:1px solid var(--line);padding:12px;text-align:center}
+    .flash-front{background:#1f2937;font-size:24px;font-weight:700}
+    .flash-back{background:#0f766e;transform:rotateY(180deg);font-size:16px}
+    .actions{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+    .empty{margin-top:40px;text-align:center;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="topbar-w">
+    <div><h2>📕 错题本</h2><p class="muted" id="wrongCount" style="font-size:13px"></p></div>
+    <div style="display:flex;gap:8px">
+      <button onclick="location.href='/'" class="secondary">← 首页</button>
+    </div>
+  </div>
+  <div class="wrong-layout">
+    <div class="view-toggle">
+      <button class="vw-btn active" data-view="list" id="vwList">📋 列表</button>
+      <button class="vw-btn" data-view="flash" id="vwFlash">🃏 闪卡</button>
+    </div>
+    <div class="actions" id="topActions">
+      <button id="btnRetakeAll" class="secondary">📝 全部加入复习</button>
+      <button id="btnRetakeSelected">📝 加入复习（已选: <span id="selectedCount">0</span>）</button>
+    </div>
+    <div id="wordsContainer" class="word-list mt16"></div>
+    <div class="empty" id="emptyMsg" style="display:none">🎉 太棒了，暂时没有错题！</div>
+  </div>
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) location.href = '/login';
+    let words = [];
+    let selected = new Set();
+    let view = 'list';
+
+    async function api(url, o={}) {
+      const r = await fetch(url, { ...o, headers: { ...o.headers||{}, 'Authorization':'Bearer '+token } });
+      if (r.status === 401) { localStorage.removeItem('token'); location.href='/login'; }
+      return r.json();
+    }
+
+    function escapeHtml(s) { return String(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+    async function load() {
+      words = await api('/api/wrong-words');
+      document.getElementById('wrongCount').textContent = `共 ${words.length} 个错题`;
+      if (words.length === 0) {
+        document.getElementById('emptyMsg').style.display = 'block';
+        document.getElementById('wordsContainer').innerHTML = '';
+        return;
+      }
+      document.getElementById('emptyMsg').style.display = 'none';
+      renderView();
+    }
+
+    function renderView() {
+      if (view === 'list') renderList();
+      else renderFlash();
+    }
+
+    function renderList() {
+      document.getElementById('wordsContainer').className = 'word-list';
+      document.getElementById('wordsContainer').innerHTML = words.map(w => `
+        <div class="word-row">
+          <div><div class="word">${escapeHtml(w.word)}</div><div class="meta">[${escapeHtml(w.phonetic||'')}] ${escapeHtml(w.pos||'')} · ${escapeHtml(w.meaning)} · 错误 ${w.wrong_count} 次</div></div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button class="secondary small" onclick="window._markReview(${w.id})">复习</button>
+            <input type="checkbox" onchange="window._toggle(${w.id},this.checked)" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window._speakWrongWord = function(w) {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      const audio = new Audio(`/audio/words/${Number(w.id)}.mp3?v=20260815-1`);
+      audio.preload = 'auto';
+      audio.onerror = () => {
+        if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
+          const u = new SpeechSynthesisUtterance(w.word); u.lang = 'en-US'; window.speechSynthesis.speak(u);
+        }
+      };
+      audio.play().catch(() => {
+        if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
+          const u = new SpeechSynthesisUtterance(w.word); u.lang = 'en-US'; window.speechSynthesis.speak(u);
+        }
+      });
+    };
+    window._flipFlash = function(i) {
+      const card = document.getElementById(`fc${i}`); if (!card) return;
+      const flipped = !card.classList.contains('flipped'); card.classList.toggle('flipped');
+      if (flipped) window._speakWrongWord(words[i]);
+    };
+    function renderFlash() {
+      document.getElementById('wordsContainer').className = 'flash-grid';
+      document.getElementById('wordsContainer').innerHTML = words.map((w,i) => `
+        <div class="flash-card" id="fc${i}" onclick="window._flipFlash(${i})">
+          <div class="flash-inner">
+            <div class="flash-front">${escapeHtml(w.word)}<br><span style="font-size:12px;color:var(--muted)">[${escapeHtml(w.phonetic||'')}]</span></div>
+            <div class="flash-back">${escapeHtml(w.meaning)}<br><span style="font-size:12px">${escapeHtml(w.pos||'')} · 错误${w.wrong_count}次</span><br><button class="secondary small mt8" onclick="event.stopPropagation();window._markReview(${w.id})">加入复习</button></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('vwList').addEventListener('click', ()=>{ view='list'; document.getElementById('vwList').classList.add('active'); document.getElementById('vwFlash').classList.remove('active'); renderView(); });
+    document.getElementById('vwFlash').addEventListener('click', ()=>{ view='flash'; document.getElementById('vwFlash').classList.add('active'); document.getElementById('vwList').classList.remove('active'); renderView(); });
+
+    window._toggle = function(id, checked) {
+      if (checked) selected.add(id); else selected.delete(id);
+      document.getElementById('selectedCount').textContent = selected.size;
+    };
+
+    window._markReview = async function(id) {
+      try {
+        await api(`/api/wrong-words/review`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wordIds:[id]}) });
+        alert('已加入复习队列，去开始学习吧！');
+      } catch(e) { alert(e.message||'操作失败'); }
+    };
+
+    document.getElementById('btnRetakeAll').addEventListener('click', async ()=>{
+      await api(`/api/wrong-words/review`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wordIds:words.map(w=>w.id)}) });
+      alert('全部错题已加入复习！');
+      location.href = '/game';
+    });
+
+    document.getElementById('btnRetakeSelected').addEventListener('click', async ()=>{
+      if (selected.size === 0) return alert('请先选择单词');
+      await api(`/api/wrong-words/review`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wordIds:[...selected]}) });
+      alert('已选错题已加入复习！');
+      location.href = '/game';
+    });
+
+    load();
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "wordgame",
+  "version": "1.0.0",
+  "private": false,
+  "description": "A self-hosted English vocabulary learning game for middle-school learners.",
+  "main": "server/app.js",
+  "scripts": {
+    "start": "node server/app.js",
+    "check": "node --check server/app.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^9.1.0",
+    "otplib": "^13.4.1",
+    "qrcode": "^1.5.4"
+  }
+}

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>反馈 - Word Game</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .fb-page { min-height: 100dvh; display: grid; place-items: center; padding: var(--sp-md); }
+    .fb-card { width: min(500px, 100%); background: rgba(17,24,39,.95); padding: var(--sp-lg); border-radius: var(--radius-lg); border: 1px solid var(--line); }
+    textarea { width: 100%; padding: 12px; border-radius: var(--radius); border: 1px solid var(--line); background: #0b1220; color: #fff; resize: vertical; min-height: 120px; font: inherit; font-size: var(--fs-base); }
+    textarea:focus, select:focus { outline: none; border-color: var(--accent2); }
+    select { width: 100%; padding: 10px; border-radius: var(--radius); border: 1px solid var(--line); background: #0b1220; color: #fff; font: inherit; }
+    .fb-history { margin-top: var(--sp-lg); border-top: 1px solid var(--line); padding-top: var(--sp-md); }
+    .fb-item { background: #1f2937; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .fb-item .fb-time { font-size: 11px; color: var(--muted); }
+    .fb-item .fb-type { font-size: 11px; }
+    .fb-item .fb-reply { margin-top: 8px; padding: 8px; background: rgba(59,130,246,.1); border-radius: 8px; border-left: 3px solid var(--accent2); font-size: 13px; }
+    .fb-item .fb-content { margin: 4px 0; word-break: break-word; }
+  </style>
+</head>
+<body class="fb-page">
+  <div class="fb-card">
+    <div style="display:flex;justify-content:space-between;align-items:start">
+      <div><h2>💬 投诉反馈</h2><p class="muted">有问题？有建议？告诉我们</p></div>
+      <a href="/" style="font-size:12px;text-decoration:none">✕ 关闭</a>
+    </div>
+    <div class="space"></div>
+    <select id="fbType">
+      <option value="complaint">投诉</option>
+      <option value="suggestion">建议</option>
+      <option value="bug">Bug 反馈</option>
+      <option value="other">其他</option>
+    </select>
+    <div class="space"></div>
+    <textarea id="fbContent" placeholder="请输入反馈内容..."></textarea>
+    <div class="space"></div>
+    <button id="fbSubmit" class="option" style="width:100%">提交反馈</button>
+    <div id="fbMsg" class="space"></div>
+  </div>
+  <div class="fb-card fb-history" id="fbHistory">
+    <h3>我的反馈记录</h3>
+    <div id="fbList">加载中...</div>
+  </div>
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) location.href = '/login';
+
+    function escapeHtml(s) { return String(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+    const typeNames = { complaint:'投诉', suggestion:'建议', bug:'Bug', other:'其他' };
+    const statusNames = { pending:'待处理', reviewing:'处理中', resolved:'已解决', closed:'已关闭' };
+    const statusColors = { pending:'#f59e0b', reviewing:'#3b82f6', resolved:'#22c55e', closed:'#94a3b8' };
+
+    function T(ts) {
+      if(!ts) return '-';
+      const d = ts < 1e12 ? new Date(ts*1000) : new Date(ts);
+      return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    }
+
+    async function api(url, o) {
+      const r = await fetch(url, {...o||{},headers:{...(o&&o.headers)||{},'Authorization':'Bearer '+token}});
+      const j = await r.json().catch(()=>({error:'服务器异常'}));
+      if (r.status===401) { localStorage.removeItem('token'); location.href='/login'; return {error:'redirect'}; }
+      if (!r.ok) throw new Error(j.error||'请求失败');
+      return j;
+    }
+
+    async function loadHistory() {
+      try {
+        const list = await api('/api/feedback/my');
+        if (!Array.isArray(list)) throw new Error('返回格式异常: ' + JSON.stringify(list).substring(0,100));
+        const el = document.getElementById('fbList');
+        if (!list.length) { el.innerHTML = '<p class="muted" style="text-align:center;padding:20px">暂无反馈记录</p>'; return; }
+        el.innerHTML = list.map(f =>
+          '<div class="fb-item">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center">' +
+              '<span class="fb-type" style="color:'+(statusColors[f.status]||'#94a3b8')+'">' + escapeHtml(typeNames[f.type]||f.type) + ' · ' + (statusNames[f.status]||f.status) + '</span>' +
+              '<span class="fb-time">' + T(f.created_at) + '</span>' +
+            '</div>' +
+            '<div class="fb-content">' + escapeHtml(f.content) + '</div>' +
+            (f.reply ? '<div class="fb-reply">💬 开发者回复：' + escapeHtml(f.reply) + '</div>' : '') +
+          '</div>'
+        ).join('');
+      } catch(e) { document.getElementById('fbList').innerHTML = '<p class="muted">加载失败: '+escapeHtml(e.message||'未知错误')+'</p>'; }
+    }
+
+    document.getElementById('fbSubmit').addEventListener('click', async () => {
+      const content = document.getElementById('fbContent').value.trim();
+      const type = document.getElementById('fbType').value;
+      if (!content) return alert('请输入反馈内容');
+      const btn = document.getElementById('fbSubmit');
+      btn.disabled = true; btn.textContent = '提交中...';
+      try {
+        const res = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization':'Bearer '+token },
+          body: JSON.stringify({ content, type })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('fbMsg').innerHTML = '<p class="message-ok">✅ 反馈已提交！</p>';
+          document.getElementById('fbContent').value = '';
+          loadHistory();
+        } else {
+          document.getElementById('fbMsg').innerHTML = '<p class="message-bad">提交失败：' + escapeHtml(data.error||'未知错误') + '</p>';
+        }
+      } catch (e) {
+        document.getElementById('fbMsg').innerHTML = '<p class="message-bad">网络错误，请稍后重试</p>';
+      }
+      btn.disabled = false; btn.textContent = '提交反馈';
+    });
+
+    loadHistory();
+  </script>
+</body>
+</html>

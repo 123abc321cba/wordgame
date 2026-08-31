@@ -1,0 +1,27 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Runtime user data: never commit this file.
+data/db.json
+data/db.json.*
+
+# Locally generated pronunciation logs.
+public/audio/words/failures.log
+
+# Deployment material and local backups.
+backup/
+backups/
+deploy-backup/
+ssl/
+*.pem
+*.key
+*.log
+ecosystem.config.js
+
+# Editor and OS files.
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

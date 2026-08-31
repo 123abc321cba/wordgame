@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Word Game</title>
+  <link rel="stylesheet" href="/css/style.css?v=20260827-refresh" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>🎮 Word Game</h1>
+      <p id="userInfo" class="muted" style="font-size:13px;margin:2px 0 0"></p>
+    </div>
+    <div class="top-actions">
+      <a href="/settings" class="secondary" style="font-size:11px;text-decoration:none;display:inline-flex;align-items:center;padding:6px 10px;border-radius:8px">⚙️ 设置</a>
+      <button id="toggleSkipBtn" class="secondary" style="font-size:11px">🔧 跳过模式：关</button>
+      <button id="showRedeemBtn" class="secondary">兑换会员</button>
+      <button id="logoutBtn" class="danger">退出</button>
+    </div>
+  </header>
+
+  <div id="announceBar" class="announce-bar" style="display:none">
+    <span class="ann-close" onclick="this.parentElement.style.display='none'">✕</span>
+  </div>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card" id="streakCard">
+        <h3>🔥 连续签到</h3>
+        <div class="streak-days" id="streakDays">加载中...</div>
+        <button class="checkin-btn" id="checkinBtn">📅 今日签到</button>
+        <button class="checkin-btn secondary btn-skip" id="debugAddDay" style="font-size:10px;margin-top:4px;width:100%" title="开发调试：增加签到天数">🔧 +1 天（调试）</button>
+        <div class="streak-fire" id="streakFire"></div>
+        <div class="milestone-msg" id="milestoneMsg" style="display:none"></div>
+        <div class="muted" style="font-size:11px;margin-top:4px" id="streakMax"></div>
+      </section>
+      <section class="card">
+        <h3>📊 每日目标</h3>
+        <div class="row" id="goalInfo" style="font-size:13px;font-weight:600">
+          <span>加载中...</span>
+        </div>
+        <div class="space" style="height:4px"></div>
+        <div class="muted" style="font-size:11px" id="goalEstimate"></div>
+        <button class="small secondary" id="editGoalBtn" style="margin-top:8px;width:100%">✏️ 修改目标</button>
+        <div id="editGoalPanel" style="display:none;margin-top:8px">
+          <div class="goal-grid-small" id="goalGridSmall"></div>
+          <div class="custom-goal" id="customGoalWrapSmall" style="display:none">
+            <input id="customGoalInputSmall" type="number" min="1" max="500" value="10" style="width:70px;text-align:center;padding:6px" />
+            <span class="muted" style="font-size:12px">词/天</span>
+          </div>
+          <button class="small" id="saveGoalBtn" style="margin-top:6px;width:100%">💾 保存</button>
+        </div>
+      </section>
+      <section class="card">
+        <h3>🎯 今日任务</h3>
+        <div id="dailyTask"></div>
+      </section>
+      <section class="card">
+        <h3>学习统计</h3>
+        <div id="stats"></div>
+      </section>
+      <section class="card" id="redeemPanel" style="display:none">
+        <h3>兑换会员</h3>
+        <input id="redeemCode" placeholder="输入兑换码" />
+        <button id="redeemBtn">立即兑换</button>
+      </section>
+    </aside>
+
+    <section class="main-panel">
+      <div class="stage-nav">
+        <button class="stage-btn active" data-stage="1">1 选择题</button>
+        <button class="stage-btn" data-stage="2">2 打字消灭</button>
+        <button class="stage-btn" data-stage="3">3 翻翻看</button>
+        <button class="stage-btn" data-stage="4">4 填词造句</button>
+      </div>
+
+      <section class="card game-card">
+        <div id="paywall" class="paywall" style="display:none">
+          <h2>免费词库已学完 🎉</h2>
+          <p>你已经完成免费 100 词。升级会员解锁完整初中词库。</p>
+          <p>联系开发者微信：<strong>xiaoming</strong></p>
+          <img src="/wechat-qr.jpg" alt="微信二维码" style="max-width:220px;width:100%;border-radius:12px;margin-top:12px;" />
+        </div>
+
+        <div id="gameArea"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/js/game.js?v=20260815-audio-v3"></script>
+</body>
+</html>
